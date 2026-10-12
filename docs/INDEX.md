@@ -56,6 +56,24 @@ Read:
 - `contracts/data-model.md`
 - `security/security-model.md`
 
+## Changing the family directory or help requests ("who does what")
+
+Read:
+
+- `product/product-spec.md` (CAP-NETWORK-01, CAP-HELP-01)
+- `domain/business-logic.md` (RULE-PERSON-07/08, RULE-HELP-\*)
+- `domain/invariants.md` (INV-PERSON-03, INV-HELP-\*)
+- `contracts/api-contract.md` (API-DIRECTORY-01, API-HELP-\*)
+- `contracts/data-model.md` (Person, HelpRequest, HelpReply)
+
+## Changing the user interface
+
+Read:
+
+- `../DESIGN.md`: the implementation contract (tokens, type, spacing, primitives,
+  motion, responsive rules, accessibility constraints, accepted debt)
+- `product/banyan-spec.md` §3: the brand kit the design system is built on
+
 ## Adding social features
 
 Read:

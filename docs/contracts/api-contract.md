@@ -154,6 +154,124 @@ Role: Creator/Editor.
 
 Role: Creator only.
 
+Person create/update bodies additionally accept the networking profile:
+`organization`, `workField` (one of the field-of-work keys), `city`,
+`educationDegree`, `educationInstitution`, `skills` (array, max 20 tags of max
+40 characters), `helpTopics` (same shape) and `openToHelp` (boolean). Unknown
+field-of-work keys, oversized tags and non-boolean `openToHelp` are rejected
+with `400 VALIDATION`.
+
+## Who does what
+
+### API-DIRECTORY-01 — Family directory
+
+`GET /families/{familyId}/directory`
+
+Role: any active family member. Non-members receive `403`.
+
+Optional query: `q` (free text over name, role, organisation, city, education
+and tags), `field`, `skill`, `city`, `organization`, `openToHelp=true|false`,
+`includeDeceased=true|false` (default excludes people who have died).
+
+Response:
+
+```json
+{
+  "people": [
+    {
+      "id": "...",
+      "name": "Priya Iyer",
+      "occupation": "Engineering manager",
+      "organization": "Infosys",
+      "workField": "SOFTWARE",
+      "city": "Bengaluru",
+      "skills": ["Hiring"],
+      "helpTopics": ["Referrals at Infosys"],
+      "openToHelp": true,
+      "email": "priya@example.com",
+      "phone": "+91 ..."
+    }
+  ],
+  "total": 14,
+  "facets": {
+    "fields": [{ "field": "SOFTWARE", "count": 1 }],
+    "cities": [{ "label": "Chennai", "count": 6 }],
+    "organizations": [{ "label": "Infosys", "count": 1 }],
+    "skills": [{ "label": "Hiring", "count": 1 }],
+    "openToHelp": 12
+  }
+}
+```
+
+`email`, `phone` and `openToHelp` are always `null`/`false` for a person with a
+date of death. Facets are computed over living people in the family, not over
+the filtered result, so counts do not move as filters are applied.
+
+### API-HELP-01 — List help requests
+
+`GET /families/{familyId}/help-requests?status=open|resolved|all&limit=1..100`
+
+Role: any active family member. Returns each request with its author display
+name, `replyCount` and `offerCount`.
+
+### API-HELP-02 — Create a help request
+
+`POST /families/{familyId}/help-requests`
+
+Role: any active family member, including Viewers.
+
+Body: `title` (3–140 characters, required), `details`, `workField`, `skill`,
+`city`. Returns `201`.
+
+### API-HELP-03 — Get a help request
+
+`GET /families/{familyId}/help-requests/{requestId}`
+
+Role: any active family member. Returns the request, its live replies,
+`suggestions` (living relatives matched on field, skill, city, organisation
+and keywords, each with `matchedOn`), `canManage` (the asker) and `canModerate`
+(the asker or the Creator). A request id from another family returns `404`.
+
+### API-HELP-04 — Update, resolve or reopen
+
+`PATCH /families/{familyId}/help-requests/{requestId}`
+
+Role: the asker only. Other members, including the Creator, receive `403`.
+
+Body: any of `title`, `details`, `workField`, `skill`, `city`, `status`
+(`OPEN` | `RESOLVED`). An empty body is rejected with `400`. Status changes
+write `HELP_REQUEST_RESOLVED` or `HELP_REQUEST_REOPENED` audit events and set
+or clear `resolvedAt`.
+
+### API-HELP-05 — Delete a help request
+
+`DELETE /families/{familyId}/help-requests/{requestId}`
+
+Role: the asker, or the family Creator as moderator. Soft deletes the request
+and writes `HELP_REQUEST_DELETED` with a `moderated` flag.
+
+### API-HELP-06 — Reply to a help request
+
+`POST /families/{familyId}/help-requests/{requestId}/replies`
+
+Role: any active family member. Body: `body` (1–2000 characters), `offer`
+(boolean, default false). Replying to a resolved request returns `409`.
+
+### API-HELP-07 — Delete a reply
+
+`DELETE /families/{familyId}/help-replies/{replyId}`
+
+Role: the reply's author, or the family Creator as moderator. Writes
+`HELP_REPLY_DELETED`.
+
+### API-HELP-08 — Open asks across your families
+
+`GET /help-requests/open?limit=1..50`
+
+Role: authenticated. Returns open requests from every family the account is an
+active member of, newest first, each with its `familyName`. Families the
+account does not belong to never appear.
+
 ## Tree
 
 ### API-TREE-01 — Get family tree

@@ -85,6 +85,14 @@ people
 - email TEXT NULL
 - phone TEXT NULL
 - occupation TEXT NULL
+- organization TEXT NULL
+- work_field TEXT NULL
+- city TEXT NULL
+- education_degree TEXT NULL
+- education_institution TEXT NULL
+- skills TEXT NOT NULL DEFAULT '[]'        -- JSON array of short tags
+- help_topics TEXT NOT NULL DEFAULT '[]'   -- JSON array of short tags
+- open_to_help INTEGER NOT NULL DEFAULT 0  -- boolean
 - biography TEXT NULL
 - profile_media_id UUID FK media_assets NULL
 - created_by_account_id UUID FK accounts NOT NULL
@@ -98,6 +106,62 @@ Constraint:
 `date_of_death IS NULL OR date_of_birth IS NULL OR date_of_death >= date_of_birth`
 
 Height and weight units are canonicalized to metric in storage.
+
+`work_field` holds one of the application's fields of work (`SOFTWARE`,
+`ENGINEERING`, `MEDICINE`, `LAW`, `GOVERNMENT`, `EDUCATION`, `FINANCE`,
+`BUSINESS`, `MEDIA_ARTS`, `SCIENCE`, `AGRICULTURE`, `DEFENCE`, `HOSPITALITY`,
+`REAL_ESTATE`, `HOME_CARE`, `STUDENT`, `RETIRED`, `OTHER`) or NULL. Display
+labels live in the client; the key is the stored value.
+
+`skills` and `help_topics` are JSON arrays of at most 20 trimmed tags of at most
+40 characters each, de-duplicated case-insensitively at the API boundary.
+
+`open_to_help` is the person's own "you may ask me" flag. The directory and help
+request suggestions report it as false for anyone with a `date_of_death`, and
+never return `email` or `phone` for them (see `domain/invariants.md`
+INV-PERSON-03).
+
+## HelpRequest
+
+```text
+help_requests
+- id UUID PK
+- family_id UUID FK families NOT NULL
+- author_account_id UUID FK accounts NOT NULL
+- title TEXT NOT NULL
+- details TEXT NULL
+- work_field TEXT NULL
+- skill TEXT NULL
+- city TEXT NULL
+- status TEXT NOT NULL DEFAULT 'OPEN'   -- OPEN | RESOLVED
+- created_at TIMESTAMPTZ NOT NULL
+- updated_at TIMESTAMPTZ NOT NULL
+- resolved_at TIMESTAMPTZ NULL
+- deleted_at TIMESTAMPTZ NULL
+
+INDEX(family_id, status, created_at)
+```
+
+A help request belongs to exactly one family and is visible only to that
+family's active members. Deletion is a soft delete.
+
+## HelpReply
+
+```text
+help_replies
+- id UUID PK
+- help_request_id UUID FK help_requests NOT NULL
+- author_account_id UUID FK accounts NOT NULL
+- body TEXT NOT NULL
+- is_offer INTEGER NOT NULL DEFAULT 0   -- boolean: an offer to help, not a comment
+- created_at TIMESTAMPTZ NOT NULL
+- deleted_at TIMESTAMPTZ NULL
+
+INDEX(help_request_id)
+```
+
+Replies are reachable only through their request, so family scoping is enforced
+by resolving the request first.
 
 ## ParentChildRelationship
 

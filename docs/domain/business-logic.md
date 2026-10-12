@@ -37,6 +37,12 @@ Within one family, an account has exactly one active membership.
 | Remove member                            |     Yes |     No |     No |
 | Transfer ownership                       |     Yes |     No |     No |
 | Delete family                            |     Yes |     No |     No |
+| View the family directory                |     Yes |    Yes |    Yes |
+| Edit a person's networking profile       |     Yes |    Yes |     No |
+| Post a help request                      |     Yes |    Yes |    Yes |
+| Reply to or offer help on a request      |     Yes |    Yes |    Yes |
+| Edit, resolve or reopen a request        |  Author | Author | Author |
+| Delete a request or reply                |     Yes |    Own |    Own |
 | Create family post                       |     Yes |    Yes |    Yes |
 | Comment/react                            |     Yes |    Yes |    Yes |
 | Upload a person's profile photo          |     Yes |    Yes |     No |
@@ -72,6 +78,55 @@ Linking a Person to an Account does not transfer ownership of that Person record
 ### RULE-PERSON-06
 
 Email and phone fields on Person are profile data. They are not authentication identifiers.
+
+### RULE-PERSON-07
+
+A Person may carry a networking profile: organisation, field of work, city,
+education, skill tags, "happy to help with" topics and an "open to being asked"
+flag. All of it is optional and family-private. Editing it is person editing,
+so it follows the Creator/Editor permission for people.
+
+### RULE-PERSON-08
+
+Contact details and the "open to being asked" flag describe a living person.
+For a person with a date of death, the directory and help-request suggestions
+return no email, no phone and `openToHelp: false`, and never suggest them as a
+helper. The stored values are kept so an editor can correct a record.
+
+## Help requests
+
+### RULE-HELP-01
+
+Any active member of a family, including a Viewer, may post a help request to
+that family, reply to one, and mark a reply as an offer to help.
+
+### RULE-HELP-02
+
+A help request belongs to one family. It is readable only by that family's
+active members; losing membership loses access immediately. Friendship grants
+nothing.
+
+### RULE-HELP-03
+
+Only the asker may edit their request or change its status between open and
+resolved. Not even the Creator may resolve someone else's ask.
+
+### RULE-HELP-04
+
+The asker may delete their own request or reply. The family Creator may delete
+either as a moderator. Both are soft deletes and both are audited, recording
+whether the deletion was moderation.
+
+### RULE-HELP-05
+
+A resolved request is closed to new replies.
+
+### RULE-HELP-06
+
+Suggested helpers are computed at read time from the family's living people
+(field, skill and help tags, city, organisation mentioned in the ask, and
+keyword overlap with the person's role). They are a hint, never a ranking of
+people, and nothing about them is stored.
 
 ## Family graph
 

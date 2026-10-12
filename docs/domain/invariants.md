@@ -46,6 +46,29 @@ These properties must remain true regardless of UI behavior.
 
 **Enforced by:** database CHECK where feasible + validation.
 
+## INV-PERSON-03 — Contact details belong to the living
+
+For every person with a non-null `date_of_death`, the family directory and help
+request suggestions must return `email: null`, `phone: null` and
+`openToHelp: false`, and must never offer them as a helper.
+
+Enforced in `src/modules/network/service.ts`; covered by `tests/network.test.ts`.
+
+## INV-HELP-01 — Help requests are family-scoped
+
+A help request and its replies are readable and writable only by accounts with
+an active membership in the request's family. A request id from another family
+must behave as if it does not exist.
+
+Enforced by `assertCanViewFamily` plus a family-scoped lookup on every help
+route; covered by negative tests for outsiders, removed members and
+cross-family ids.
+
+## INV-HELP-02 — Only the asker changes an ask
+
+`status`, `title` and tags of a help request may be changed only by the account
+that created it. Creator moderation extends to deletion only.
+
 ## INV-TREE-01 — No self edges
 
 **Statement:** `parent_person_id != child_person_id`.

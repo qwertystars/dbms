@@ -2,7 +2,13 @@
 
 ## Product statement
 
-The product is a private family-oriented social network. Its core object is a **Family Space** containing a family tree, profiles for people in that family, and family-scoped social content.
+The product is a private family-oriented social network for one extended family.
+Its purpose is practical: members open it to find out **who does what** in the
+family, so they can ask each other for favours, referrals, introductions and
+advice. The family tree, the feed and birthday reminders exist to support that
+purpose, not to replace it.
+
+Its core object is a **Family Space** containing a family tree, profiles for people in that family, and family-scoped social content.
 
 The product must support historical family records as well as active users. A family-tree person is therefore not equivalent to a login account.
 
@@ -78,10 +84,56 @@ Profile fields:
 - email — optional
 - phone number — optional
 - occupation/job — optional
+- organisation/employer — optional
+- field of work — optional, chosen from a fixed list
+- city they live in — optional
+- education: degree and institution — optional
+- skills/expertise tags — optional
+- "happy to help with" topics — optional
+- "open to being asked" — optional, default off
 - biography/other information — optional
 - profile photo — optional
 
+Contact details and the "open to being asked" flag are shown only for living
+people.
+
 A person may exist without any login account.
+
+### CAP-NETWORK-01 — Find out who does what
+
+Every family member can open a directory of the family's living people and
+answer questions like "who works in medicine?", "who lives in Bengaluru?" and
+"who could refer me at this company?".
+
+The directory must support:
+
+- free-text search across name, role, organisation, city, education and tags
+- filters for field of work, skill or help topic, city, organisation, and
+  "open to help"
+- grouping by field of work or by city
+- a card per person showing, at a glance, what they do, where they are and what
+  they are happy to be asked about
+
+It is a family address book, not a professional network: no rankings, no
+endorsements, no follower counts.
+
+### CAP-HELP-01 — Ask the family for help
+
+Any family member, including a Viewer, can post a help request ("Need a
+referral at Infosys", "Anyone know a good orthopaedic surgeon in Chennai?")
+tagged with a field of work, a skill and a city.
+
+The system must:
+
+- surface relatives who look able to help, matched on field, skills, city,
+  organisation and the words of the ask, excluding people who have died
+- let other members reply, and mark a reply as an offer to help
+- let the asker, and only the asker, mark the request resolved or reopen it
+- show open asks prominently on the home dashboard, across every family the
+  account belongs to
+
+Deleting a request or reply is available to its author, and to the family
+Creator as moderation. Both are audited.
 
 ### CAP-TREE-01 — Build and render a family tree
 

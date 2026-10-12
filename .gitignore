@@ -29,3 +29,6 @@ worker-configuration.d.ts
 client_secret_*.json
 
 .banyan-demo-credentials.json
+
+# Agent evidence and scratch
+.omo

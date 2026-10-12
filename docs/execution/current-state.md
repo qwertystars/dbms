@@ -2,7 +2,8 @@
 
 ## Project status
 
-**Implementation complete (v1.0), plus post-v1.0 hardening and an engagement slice.**
+**Implementation complete (v1.0), plus post-v1.0 hardening, an engagement slice, and the
+"who does what" family-network slice with a full UI redesign (October 12, 2026).**
 
 All planned backend services, web UI, database migrations, CI, and hardening are in place and verified. Recent work closed the D1 transaction gap, added a production guard for the development sign-in, made family writes D1-compatible, expanded auditing, and upgraded the feed with reactions, comments, and birthday/remembrance reminders.
 
@@ -27,6 +28,13 @@ The frontend is a Vite + React single-page application and the backend is a stan
 - Development-only cookie sign-in mounted only when `AUTH_DEV_MODE=true` (`pnpm dev:api` sets it). The route is absent otherwise, so production Workers builds cannot mint trusted tokens.
 - Cookie and Bearer token authentication for both browser UI and API clients.
 - Family CRUD, member role management (CREATOR/EDITOR/VIEWER), invitations, ownership transfer, and soft delete.
+- "Who does what": person profiles carry organisation, field of work, city, education (degree and
+  institution), skill tags, "happy to help with" topics and an "open to being asked" flag
+  (migration `0003_modern_penance.sql`). `GET /families/:id/directory` serves a filtered, faceted
+  family directory, and help requests (`/families/:id/help-requests`, replies, and the
+  cross-family `/help-requests/open`) let any member ask the family for help, collect offers and
+  mark an ask resolved. Contact details and the open-to-help flag are never returned for people
+  who have died, and such people are never suggested as helpers.
 - Person profile CRUD with validation, life dates, contact/occupation/biography fields, and profile photo references. Person deletion soft-deletes the row and detaches parent-child edges and membership links in one atomic batch.
 - Family tree graph with explicit parent-child edges, cycle detection, self-edge rejection, and tree projection.
 - Family social feed: posts, comments, reactions (LIKE/LOVE/LAUGH/SAD), soft-delete, and cursor pagination. `GET /families/:id/posts` includes each post's author display name, reaction counts by type, comment count, and the requesting account's reaction, and supports `limit` (1-50). Cursors combine timestamp and id so posts created in the same second are not skipped.
@@ -215,3 +223,81 @@ Created private demo username `darwin_demo`, with 21 historical profiles and
 31 parent-child edges over five generations. Tree: `/app/families/UvWF9RoFtazdXiUnxzT8V/tree`.
 Its generated password and full tree URL are stored only in the local ignored
 `.banyan-demo-credentials.json` (mode 0600). No credentials were committed.
+
+## Who does what, and a full UI redesign (October 12, 2026)
+
+Banyan was rebuilt around its real purpose: finding out who does what in the
+family, so relatives can ask each other for referrals, introductions and help.
+
+### Backend
+
+- Migration `0003_modern_penance.sql` adds eight columns to `people`
+  (`organization`, `work_field`, `city`, `education_degree`,
+  `education_institution`, `skills`, `help_topics`, `open_to_help`) and the
+  `help_requests` and `help_replies` tables with their indexes. It is additive:
+  existing rows default to empty tag arrays and `open_to_help = 0`.
+- `src/modules/network/service.ts` owns the directory (filters, facets and
+  grouping), help requests, replies and the read-time helper suggestions. Every
+  entry point calls `assertCanViewFamily`, so friendship still grants nothing.
+- Contact details and the open-to-help flag are stripped for people with a date
+  of death, and such people are never suggested as helpers (INV-PERSON-03).
+- Only the asker may edit, resolve or reopen their ask; the asker or the family
+  Creator may delete an ask or a reply. Status changes and deletions write audit
+  events (`HELP_REQUEST_RESOLVED`, `HELP_REQUEST_REOPENED`,
+  `HELP_REQUEST_DELETED`, `HELP_REPLY_DELETED`).
+- Family export (JSON and CSV) now includes the networking fields.
+
+### Frontend
+
+- `DESIGN.md` is the implementation contract for the redesign: colour jobs,
+  type ramp, spacing and radius scales, primitives, motion budget, responsive
+  rules, accessibility constraints and accepted debt. It evolves the brand kit
+  in `docs/product/banyan-spec.md` §3 rather than replacing it.
+- `src/client/styles.css` was rewritten on the same `--bn-*` tokens: semantic
+  aliases, a 4px spacing scale, role-based radii, a 120/200/320 ms motion scale
+  with a red-pen underline on the active family tab, staggered card reveals, and
+  a `prefers-reduced-motion` block that removes movement.
+- The app shell has a sticky top bar on desktop and a fixed, safe-area-aware
+  bottom navigation on phones that switches to the family's own sections
+  (Family, People, Asks, Tree, Feed) inside a family.
+- New screens: `/app/families/:id/people` (the directory, with search, facet
+  filters, grouping by field or city and person cards), `/app/families/:id/asks`
+  and `/app/families/:id/asks/:askId` (asks, replies, offers and suggested
+  relatives). The dashboard leads with a "who can help?" search and open asks
+  across every family.
+- Every other screen was redesigned on the same primitives: landing, sign-in and
+  sign-up (split story panel), dashboard, families, family overview, person
+  profile, tree, feed, friends, account, invitation and 404. Each list screen has
+  loading skeletons, an illustrated empty state with a next action, and a
+  friendly error state with a retry.
+- The tree is drawn: generations are laid out with barycenter ordering and a
+  drift-corrected priority pass, connected by curved SVG edges, with red-pen
+  lineage tracing on hover or focus, search that rings matches, an "open to help"
+  dot, a pencil ring for people who have died, and a Generations list view.
+
+### Verification
+
+- `pnpm format:check`, `pnpm lint`, `pnpm type-check` and `pnpm test` all pass;
+  81 tests across nine files, including `tests/network.test.ts` (13 tests) for
+  directory filtering, facet counts, deceased-contact suppression, validation,
+  and negative authorization (outsiders, removed members, cross-family ids,
+  non-author resolve attempts, moderation and audit records).
+- The app was run with `pnpm dev` against local SQLite and photographed with a
+  headless Chromium: every page at 390 px and 1440 px, in both the Notebook and
+  Slate themes. Screenshots are in `.omo/evidence/banyan-redesign/` (gitignored).
+- Two defects found in review and fixed: the directory's grid track stretched
+  the page sideways on a phone, and the tree layout drifted thousands of pixels
+  to the right, leaving an empty canvas.
+- `tools/seed-network-demo.mjs` with `tools/demo/iyer-network.json` seeds a
+  fictional 15-person demo family (14 living, 12 open to help, four asks with
+  replies and one resolved) through the real API. It refuses to run against
+  anything but a local development origin.
+
+### Not done in this slice
+
+- No deployment and no remote migration. `0003` has not been applied to the
+  production D1 database.
+- The text-size setting UI (`--bn-text-scale` exists), PullCord and the other
+  FeralUI pieces, and Playwright/axe in CI remain outstanding.
+- A Viewer still cannot edit their own linked person's networking profile;
+  profile edits remain Creator/Editor only.
