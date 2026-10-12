@@ -17,6 +17,30 @@ export const reactionTypeEnum = ["LIKE", "LOVE", "LAUGH", "SAD"] as const;
 export const mediaPurposeEnum = ["ACCOUNT_AVATAR", "PERSON_PROFILE", "POST_ATTACHMENT"] as const;
 export const mediaStatusEnum = ["PENDING", "READY", "DELETING", "DELETED"] as const;
 export const friendRequestStatusEnum = ["PENDING", "ACCEPTED", "REJECTED", "CANCELLED"] as const;
+export const helpRequestStatusEnum = ["OPEN", "RESOLVED"] as const;
+
+// Broad fields of work used to group the family directory and route help
+// requests. Stored as the key; the UI owns the display labels.
+export const workFieldEnum = [
+  "SOFTWARE",
+  "ENGINEERING",
+  "MEDICINE",
+  "LAW",
+  "GOVERNMENT",
+  "EDUCATION",
+  "FINANCE",
+  "BUSINESS",
+  "MEDIA_ARTS",
+  "SCIENCE",
+  "AGRICULTURE",
+  "DEFENCE",
+  "HOSPITALITY",
+  "REAL_ESTATE",
+  "HOME_CARE",
+  "STUDENT",
+  "RETIRED",
+  "OTHER",
+] as const;
 
 export type FamilyRole = (typeof familyRoleEnum)[number];
 export type InvitationRole = (typeof invitationRoleEnum)[number];
@@ -24,6 +48,8 @@ export type ReactionType = (typeof reactionTypeEnum)[number];
 export type MediaPurpose = (typeof mediaPurposeEnum)[number];
 export type MediaStatus = (typeof mediaStatusEnum)[number];
 export type FriendRequestStatus = (typeof friendRequestStatusEnum)[number];
+export type HelpRequestStatus = (typeof helpRequestStatusEnum)[number];
+export type WorkField = (typeof workFieldEnum)[number];
 
 export const accounts = sqliteTable("accounts", {
   id: text("id")
@@ -94,6 +120,15 @@ export const people = sqliteTable(
     email: text("email"),
     phone: text("phone"),
     occupation: text("occupation"),
+    // Networking profile: "who does what" in the family.
+    organization: text("organization"),
+    workField: text("work_field", { enum: workFieldEnum }),
+    city: text("city"),
+    educationDegree: text("education_degree"),
+    educationInstitution: text("education_institution"),
+    skills: text("skills", { mode: "json" }).$type<string[]>().notNull().default([]),
+    helpTopics: text("help_topics", { mode: "json" }).$type<string[]>().notNull().default([]),
+    openToHelp: integer("open_to_help", { mode: "boolean" }).notNull().default(false),
     biography: text("biography"),
     profileMediaId: text("profile_media_id").references(() => mediaAssets.id),
     createdByAccountId: text("created_by_account_id")
@@ -344,6 +379,67 @@ export const friendships = sqliteTable(
       name: "friendships_pkey",
     }),
     noSelfCheck: check("friendships_no_self", sql`${table.accountLowId} <> ${table.accountHighId}`),
+  }),
+);
+
+export const helpRequests = sqliteTable(
+  "help_requests",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => nanoid()),
+    familyId: text("family_id")
+      .notNull()
+      .references(() => families.id),
+    authorAccountId: text("author_account_id")
+      .notNull()
+      .references(() => accounts.id),
+    title: text("title").notNull(),
+    details: text("details"),
+    workField: text("work_field", { enum: workFieldEnum }),
+    skill: text("skill"),
+    city: text("city"),
+    status: text("status", { enum: helpRequestStatusEnum }).notNull().default("OPEN"),
+    createdAt: integer("created_at", { mode: "timestamp" })
+      .notNull()
+      .$defaultFn(() => new Date()),
+    updatedAt: integer("updated_at", { mode: "timestamp" })
+      .notNull()
+      .$defaultFn(() => new Date()),
+    resolvedAt: integer("resolved_at", { mode: "timestamp" }),
+    deletedAt: integer("deleted_at", { mode: "timestamp" }),
+  },
+  (table) => ({
+    familyStatusIdx: index("help_requests_family_status_created_at").on(
+      table.familyId,
+      table.status,
+      table.createdAt,
+    ),
+  }),
+);
+
+export const helpReplies = sqliteTable(
+  "help_replies",
+  {
+    id: text("id")
+      .primaryKey()
+      .$defaultFn(() => nanoid()),
+    helpRequestId: text("help_request_id")
+      .notNull()
+      .references(() => helpRequests.id),
+    authorAccountId: text("author_account_id")
+      .notNull()
+      .references(() => accounts.id),
+    body: text("body").notNull(),
+    // True when the reply is an offer to help rather than a comment.
+    isOffer: integer("is_offer", { mode: "boolean" }).notNull().default(false),
+    createdAt: integer("created_at", { mode: "timestamp" })
+      .notNull()
+      .$defaultFn(() => new Date()),
+    deletedAt: integer("deleted_at", { mode: "timestamp" }),
+  },
+  (table) => ({
+    requestIdx: index("help_replies_help_request_id").on(table.helpRequestId),
   }),
 );
 

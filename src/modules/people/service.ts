@@ -7,6 +7,7 @@ import {
   mediaAssets,
   parentChildRelationships,
   people,
+  type WorkField,
 } from "~/db/schema";
 import { Errors } from "~/lib/errors";
 import type { Account } from "~/lib/context";
@@ -23,9 +24,25 @@ export interface PersonInput {
   email?: string | null;
   phone?: string | null;
   occupation?: string | null;
+  organization?: string | null;
+  workField?: WorkField | null;
+  city?: string | null;
+  educationDegree?: string | null;
+  educationInstitution?: string | null;
+  skills?: string[];
+  helpTopics?: string[];
+  openToHelp?: boolean;
   biography?: string | null;
   profileMediaId?: string | null;
 }
+
+const NULLABLE_TEXT_FIELDS = [
+  "organization",
+  "workField",
+  "city",
+  "educationDegree",
+  "educationInstitution",
+] as const;
 
 function toDb(input: PersonInput) {
   return {
@@ -39,6 +56,14 @@ function toDb(input: PersonInput) {
     email: input.email ?? null,
     phone: input.phone ?? null,
     occupation: input.occupation ?? null,
+    organization: input.organization || null,
+    workField: input.workField ?? null,
+    city: input.city || null,
+    educationDegree: input.educationDegree || null,
+    educationInstitution: input.educationInstitution || null,
+    skills: input.skills ?? [],
+    helpTopics: input.helpTopics ?? [],
+    openToHelp: input.openToHelp ?? false,
     biography: input.biography ?? null,
     profileMediaId: input.profileMediaId ?? null,
   };
@@ -111,6 +136,12 @@ export async function updatePerson(
   if (input.email !== undefined) values.email = input.email ?? null;
   if (input.phone !== undefined) values.phone = input.phone ?? null;
   if (input.occupation !== undefined) values.occupation = input.occupation ?? null;
+  for (const key of NULLABLE_TEXT_FIELDS) {
+    if (input[key] !== undefined) values[key] = input[key] || null;
+  }
+  if (input.skills !== undefined) values.skills = input.skills;
+  if (input.helpTopics !== undefined) values.helpTopics = input.helpTopics;
+  if (input.openToHelp !== undefined) values.openToHelp = input.openToHelp;
   if (input.biography !== undefined) values.biography = input.biography ?? null;
   if (input.profileMediaId !== undefined) values.profileMediaId = input.profileMediaId ?? null;
   const now = new Date();

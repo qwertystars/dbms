@@ -26,7 +26,13 @@ import {
   uploadCompleteSchema,
   accountUpdateSchema,
   uuidSchema,
+  directoryQuerySchema,
+  helpRequestCreateSchema,
+  helpRequestUpdateSchema,
+  helpRequestListQuerySchema,
+  helpReplyCreateSchema,
 } from "~/lib/schemas";
+import * as networkService from "~/modules/network/service";
 import * as accountService from "~/modules/accounts/service";
 import * as familyService from "~/modules/families/service";
 import * as peopleService from "~/modules/people/service";
@@ -109,6 +115,17 @@ app.get("/events/upcoming", zValidator("query", upcomingQuery), async (c) => {
   const events = await eventsService.listUpcomingEvents(account, days);
   return c.json({ events });
 });
+
+app.get(
+  "/help-requests/open",
+  zValidator("query", z.object({ limit: z.coerce.number().int().min(1).max(50).default(10) })),
+  async (c) => {
+    const account = requireAccount(c);
+    const { limit } = c.req.valid("query");
+    const requests = await networkService.listOpenHelpRequestsForAccount(account, limit);
+    return c.json({ requests });
+  },
+);
 
 // Families
 app.post("/families", zValidator("json", familyCreateSchema), async (c) => {
@@ -291,6 +308,110 @@ app.delete(
     const { familyId, personId } = c.req.valid("param");
     await peopleService.deletePerson(account, familyId, personId);
     return c.json({ deleted: true });
+  },
+);
+
+// Who does what: directory and help requests
+const helpRequestIdParam = z.object({ familyId: uuidSchema, requestId: uuidSchema });
+
+app.get(
+  "/families/:familyId/directory",
+  zValidator("param", familyIdParam),
+  zValidator("query", directoryQuerySchema),
+  async (c) => {
+    const account = requireAccount(c);
+    const { familyId } = c.req.valid("param");
+    const directory = await networkService.getDirectory(account, familyId, c.req.valid("query"));
+    return c.json(directory);
+  },
+);
+
+app.get(
+  "/families/:familyId/help-requests",
+  zValidator("param", familyIdParam),
+  zValidator("query", helpRequestListQuerySchema),
+  async (c) => {
+    const account = requireAccount(c);
+    const { familyId } = c.req.valid("param");
+    const { status, limit } = c.req.valid("query");
+    const requests = await networkService.listHelpRequests(account, familyId, status, limit);
+    return c.json({ requests });
+  },
+);
+
+app.post(
+  "/families/:familyId/help-requests",
+  zValidator("param", familyIdParam),
+  zValidator("json", helpRequestCreateSchema),
+  async (c) => {
+    const account = requireAccount(c);
+    const { familyId } = c.req.valid("param");
+    const request = await networkService.createHelpRequest(account, familyId, c.req.valid("json"));
+    return c.json({ request }, 201);
+  },
+);
+
+app.get(
+  "/families/:familyId/help-requests/:requestId",
+  zValidator("param", helpRequestIdParam),
+  async (c) => {
+    const account = requireAccount(c);
+    const { familyId, requestId } = c.req.valid("param");
+    return c.json(await networkService.getHelpRequest(account, familyId, requestId));
+  },
+);
+
+app.patch(
+  "/families/:familyId/help-requests/:requestId",
+  zValidator("param", helpRequestIdParam),
+  zValidator("json", helpRequestUpdateSchema),
+  async (c) => {
+    const account = requireAccount(c);
+    const { familyId, requestId } = c.req.valid("param");
+    const request = await networkService.updateHelpRequest(
+      account,
+      familyId,
+      requestId,
+      c.req.valid("json"),
+    );
+    return c.json({ request });
+  },
+);
+
+app.delete(
+  "/families/:familyId/help-requests/:requestId",
+  zValidator("param", helpRequestIdParam),
+  async (c) => {
+    const account = requireAccount(c);
+    const { familyId, requestId } = c.req.valid("param");
+    return c.json(await networkService.deleteHelpRequest(account, familyId, requestId));
+  },
+);
+
+app.post(
+  "/families/:familyId/help-requests/:requestId/replies",
+  zValidator("param", helpRequestIdParam),
+  zValidator("json", helpReplyCreateSchema),
+  async (c) => {
+    const account = requireAccount(c);
+    const { familyId, requestId } = c.req.valid("param");
+    const reply = await networkService.createHelpReply(
+      account,
+      familyId,
+      requestId,
+      c.req.valid("json"),
+    );
+    return c.json({ reply }, 201);
+  },
+);
+
+app.delete(
+  "/families/:familyId/help-replies/:replyId",
+  zValidator("param", z.object({ familyId: uuidSchema, replyId: uuidSchema })),
+  async (c) => {
+    const account = requireAccount(c);
+    const { familyId, replyId } = c.req.valid("param");
+    return c.json(await networkService.deleteHelpReply(account, familyId, replyId));
   },
 );
 

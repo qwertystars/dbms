@@ -80,6 +80,14 @@ function mapPerson(p: typeof people.$inferSelect) {
     email: p.email,
     phone: p.phone,
     occupation: p.occupation,
+    organization: p.organization,
+    workField: p.workField,
+    city: p.city,
+    educationDegree: p.educationDegree,
+    educationInstitution: p.educationInstitution,
+    skills: p.skills ?? [],
+    helpTopics: p.helpTopics ?? [],
+    openToHelp: p.openToHelp,
     biography: p.biography,
     profileMediaId: p.profileMediaId,
   };
@@ -101,6 +109,14 @@ function toCsv(
     "email",
     "phone",
     "occupation",
+    "organization",
+    "workField",
+    "city",
+    "educationDegree",
+    "educationInstitution",
+    "skills",
+    "helpTopics",
+    "openToHelp",
     "biography",
   ];
   const peopleRows = familyPeople.map((p) =>
@@ -108,7 +124,7 @@ function toCsv(
       .map((h) => {
         const value = mapPerson(p)[h as keyof ReturnType<typeof mapPerson>];
         if (value === null || value === undefined) return "";
-        const str = String(value);
+        const str = Array.isArray(value) ? value.join("; ") : String(value);
         if (str.includes(",") || str.includes('"') || str.includes("\n")) {
           return `"${str.replace(/"/g, '""')}"`;
         }
