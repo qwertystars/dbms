@@ -3,7 +3,7 @@ import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { api, errorMessage } from "~/client/api";
 import { useAuth } from "~/client/auth";
 import { Brand } from "~/client/components/AppLayout";
-import { Loading } from "~/client/components/ui";
+import { Icon, Loading } from "~/client/components/ui";
 
 export function InvitationPage() {
   const { token } = useParams<{ token: string }>();
@@ -19,7 +19,7 @@ export function InvitationPage() {
       if (res.status === 200) {
         navigate(`/app/families/${res.body.membership.familyId}`, { replace: true });
       } else {
-        setError(errorMessage(res, "Could not accept invitation."));
+        setError(errorMessage(res, "This invitation could not be accepted."));
       }
     });
     return () => {
@@ -27,7 +27,13 @@ export function InvitationPage() {
     };
   }, [status, token, navigate]);
 
-  if (status === "loading") return <Loading />;
+  if (status === "loading") {
+    return (
+      <main className="center-screen">
+        <Loading label="Checking your invitation…" />
+      </main>
+    );
+  }
   if (status === "anon") {
     return (
       <Navigate to={`/sign-in?returnTo=${encodeURIComponent(`/invitations/${token}`)}`} replace />
@@ -36,23 +42,30 @@ export function InvitationPage() {
 
   return (
     <main className="center-screen">
-      <div className="auth-card" style={{ textAlign: "center" }}>
-        <div className="row" style={{ justifyContent: "center" }}>
-          <Brand />
-        </div>
+      <div className="standalone">
+        <Brand to="/app" />
         {error ? (
-          <div className="card card-body stack-sm">
-            <h1 style={{ fontSize: "1.4rem" }}>Invitation could not be accepted</h1>
+          <div className="card stack-sm">
+            <span className="badge badge-pen" style={{ alignSelf: "center" }}>
+              <Icon name="alert" size={13} />
+              Invitation
+            </span>
+            <h1 style={{ fontSize: "1.375rem" }}>This invitation did not work</h1>
             <p className="muted">{error}</p>
-            <p className="subtle">The link may have expired or already been used.</p>
-            <div>
+            <p className="muted small">
+              Links expire after seven days and work only once. Ask the family creator for a new
+              one.
+            </p>
+            <div className="row" style={{ justifyContent: "center" }}>
               <Link to="/app" className="btn btn-primary">
                 Go to your home
               </Link>
             </div>
           </div>
         ) : (
-          <Loading label="Joining the family…" />
+          <div className="card">
+            <Loading label="Joining the family…" />
+          </div>
         )}
       </div>
     </main>

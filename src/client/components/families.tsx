@@ -1,18 +1,34 @@
 import { type SubmitEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api, errorMessage } from "~/client/api";
-import { Field, RoleBadge, useBusy } from "~/client/components/ui";
+import { familyInitial } from "~/client/components/FamilyNav";
+import { Field, Icon, RoleBadge, revealStyle, useBusy } from "~/client/components/ui";
 
-export function FamilyCard({ item }: { item: any }) {
+export interface FamilyListItem {
+  family: { id: string; name: string; description?: string | null };
+  membership: { role: string };
+}
+
+export function FamilyCard({ item, index = 0 }: { item: FamilyListItem; index?: number }) {
   const { family, membership } = item;
   return (
-    <Link to={`/app/families/${family.id}`} className="card card-body card-link">
+    <Link
+      to={`/app/families/${family.id}`}
+      className="card card-link reveal"
+      style={revealStyle(index)}
+    >
       <div className="family-card">
-        <div className="family-card-top">
+        <span className="family-crest" aria-hidden="true">
+          {familyInitial(family.name)}
+        </span>
+        <div className="family-card-main">
           <h3>{family.name}</h3>
-          <RoleBadge role={membership.role} />
+          <p>{family.description || "A private space for this family."}</p>
         </div>
-        <p>{family.description || "No description yet."}</p>
+        <RoleBadge role={membership.role} />
+        <span className="chevron">
+          <Icon name="chevronRight" size={18} />
+        </span>
       </div>
     </Link>
   );
@@ -28,14 +44,16 @@ export function CreateFamilyForm({ onError }: { onError: (message: string) => vo
     const name = ((form.get("name") as string) || "").trim();
     const description = ((form.get("description") as string) || "").trim();
     if (!name) {
-      onError("Family name is required.");
+      onError("Give the family a name, like “The Iyers”.");
       return;
     }
     const res = await run(() =>
       api("POST", "/api/v1/families", { name, ...(description ? { description } : {}) }),
     );
     if (!res || res.status !== 201) {
-      onError(res ? errorMessage(res, "Could not create family.") : "Could not create family.");
+      onError(
+        res ? errorMessage(res, "Could not create the family.") : "Could not create the family.",
+      );
       return;
     }
     navigate(`/app/families/${res.body.family.id}`);
@@ -44,20 +62,23 @@ export function CreateFamilyForm({ onError }: { onError: (message: string) => vo
   return (
     <form onSubmit={createFamily} className="form">
       <Field label="Family name">
-        <input className="input" name="name" placeholder="The Smiths" required maxLength={255} />
+        <input className="input" name="name" placeholder="The Iyers" required maxLength={255} />
       </Field>
       <Field label="Description" optional>
         <textarea
           className="textarea"
           name="description"
-          placeholder="Who is this family space for?"
+          placeholder="Who belongs in this space?"
           maxLength={1000}
-          rows={3}
+          rows={2}
         />
       </Field>
-      <button type="submit" className="btn btn-primary" disabled={busy}>
-        {busy ? "Creating…" : "Create family"}
-      </button>
+      <div>
+        <button type="submit" className="btn btn-primary" disabled={busy}>
+          <Icon name="plus" size={18} />
+          {busy ? "Creating…" : "Create family"}
+        </button>
+      </div>
     </form>
   );
 }

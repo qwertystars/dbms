@@ -1,13 +1,15 @@
 import { useState, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import { api } from "~/client/api";
 import { useAuth } from "~/client/auth";
-import { Field } from "~/client/components/ui";
+import { Alert, Field, Icon } from "~/client/components/ui";
+
 export function PasswordForm({ register, returnTo }: { register: boolean; returnTo: string }) {
-  const [error, setError] = useState(""),
-    [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
   const { refresh } = useAuth();
   const navigate = useNavigate();
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy(true);
@@ -20,28 +22,34 @@ export function PasswordForm({ register, returnTo }: { register: boolean; return
     });
     setBusy(false);
     if (result.status !== 200 && result.status !== 201) {
-      setError(result.body.error?.message ?? "Could not sign in. Check your details.");
+      setError(
+        result.body.error?.message ?? "That did not work. Check your details and try again.",
+      );
       return;
     }
     await refresh();
     navigate(returnTo, { replace: true });
   }
+
   return (
     <form onSubmit={submit} className="form">
-      <h2>{register ? "Create an account" : "Sign in with a password"}</h2>
-      {error && <p role="alert">{error}</p>}
+      {error && <Alert>{error}</Alert>}
       {register && (
-        <Field label="Display name">
+        <Field label="Your name" hint="How your family will see you.">
           <input
             className="input"
             name="displayName"
             required
             maxLength={100}
             autoComplete="name"
+            placeholder="Meena Iyer"
           />
         </Field>
       )}
-      <Field label="Username" hint="3–32 letters, numbers or underscores; start with a letter.">
+      <Field
+        label="Username"
+        hint={register ? "3–32 letters, numbers or underscores; start with a letter." : undefined}
+      >
         <input
           className="input"
           name="username"
@@ -50,6 +58,7 @@ export function PasswordForm({ register, returnTo }: { register: boolean; return
           maxLength={32}
           autoComplete="username"
           autoCapitalize="none"
+          spellCheck={false}
         />
       </Field>
       <Field label="Password" hint={register ? "At least 12 characters." : undefined}>
@@ -65,10 +74,8 @@ export function PasswordForm({ register, returnTo }: { register: boolean; return
       </Field>
       <button className="btn btn-primary btn-block" disabled={busy}>
         {busy ? "Please wait…" : register ? "Create account" : "Sign in"}
+        {!busy && <Icon name="chevronRight" size={17} />}
       </button>
-      <Link to={`${register ? "/sign-in" : "/sign-up"}?returnTo=${encodeURIComponent(returnTo)}`}>
-        {register ? "Already have an account? Sign in" : "Create an account"}
-      </Link>
     </form>
   );
 }

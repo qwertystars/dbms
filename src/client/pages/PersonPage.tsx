@@ -1,127 +1,95 @@
-import { useEffect, useState, type ReactNode, type SubmitEvent } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, errorMessage, uploadImage } from "~/client/api";
-import { FamilyHeader } from "~/client/components/FamilyNav";
+import { FamilyHeader, useFamily } from "~/client/components/FamilyNav";
+import { PersonForm, type PersonFormValues } from "~/client/components/PersonForm";
 import {
   Alert,
   Avatar,
   Card,
+  EmptyState,
   ErrorState,
-  Field,
-  Loading,
-  capitalize,
+  Icon,
+  OpenToHelpBadge,
+  PageSkeleton,
   formatDate,
   lifeSpan,
-  useBusy,
+  type IconName,
 } from "~/client/components/ui";
+import { fieldIcon, fieldLabel, roleLine, type DirectoryPerson } from "~/client/network";
 
-function personPayload(formData: FormData): Record<string, unknown> {
-  const payload: Record<string, unknown> = {
-    name: formData.get("name"),
-    gender: formData.get("gender"),
-  };
-  for (const key of [
-    "dateOfBirth",
-    "dateOfDeath",
-    "address",
-    "email",
-    "phone",
-    "occupation",
-    "biography",
-  ]) {
-    const value = formData.get(key);
-    payload[key] = value ? value : null;
-  }
-  payload.heightCm = formData.get("heightCm") ? Number(formData.get("heightCm")) : null;
-  payload.weightKg = formData.get("weightKg") ? Number(formData.get("weightKg")) : null;
-  return payload;
+interface Kin {
+  id: string;
+  name: string;
+  profileMediaId: string | null;
+  dateOfBirth: string | null;
+  dateOfDeath: string | null;
+  occupation: string | null;
 }
 
 export function PersonPage() {
   const { familyId, personId } = useParams<{ familyId: string; personId: string }>();
+  const family = useFamily(familyId);
   const navigate = useNavigate();
-  const [data, setData] = useState<any | null>(null);
+  const [person, setPerson] = useState<(DirectoryPerson & PersonFormValues) | null>(null);
+  const [kin, setKin] = useState<{ parents: Kin[]; children: Kin[] }>({
+    parents: [],
+    children: [],
+  });
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
-  const [saving, runSave] = useBusy();
   const [photoBusy, setPhotoBusy] = useState(false);
 
-  useEffect(() => {
-    let cancelled = false;
-    setData(null);
-    setError(null);
-    setEditing(false);
-    (async () => {
-      const [family, person, tree] = await Promise.all([
-        api("GET", `/api/v1/families/${familyId}`),
-        api("GET", `/api/v1/families/${familyId}/people/${personId}`),
-        api("GET", `/api/v1/families/${familyId}/tree?rootPersonId=${personId}&depth=1`),
-      ]);
-      if (cancelled) return;
-      if (family.status !== 200) {
-        setError(errorMessage(family, "Family not found."));
-        return;
-      }
-      if (person.status !== 200) {
-        setError(errorMessage(person, "Person not found."));
-        return;
-      }
-      const people = new Map<string, any>((tree.body.people || []).map((p: any) => [p.id, p]));
-      const edges: any[] = tree.body.edges || [];
-      const parents = edges
-        .filter((e) => e.childPersonId === personId && people.has(e.parentPersonId))
-        .map((e) => people.get(e.parentPersonId));
-      const children = edges
-        .filter((e) => e.parentPersonId === personId && people.has(e.childPersonId))
-        .map((e) => people.get(e.childPersonId));
-      setData({
-        family: family.body.family,
-        role: family.body.membership.role,
-        person: person.body.person,
-        parents,
-        children,
-      });
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [familyId, personId]);
-
-  if (error && !data) return <ErrorState title="Could not open this profile" message={error} />;
-  if (!data) return <Loading />;
-
-  const p = data.person;
-  const canEdit = data.role === "CREATOR" || data.role === "EDITOR";
-  const canDelete = data.role === "CREATOR";
-  const details: [string, ReactNode][] = [
-    ["Gender", capitalize(p.gender)],
-    ["Born", formatDate(p.dateOfBirth)],
-    ["Died", formatDate(p.dateOfDeath)],
-    ["Occupation", p.occupation],
-    ["Height", p.heightCm ? `${p.heightCm} cm` : null],
-    ["Weight", p.weightKg ? `${p.weightKg} kg` : null],
-    ["Email", p.email ? <a href={`mailto:${p.email}`}>{p.email}</a> : null],
-    ["Phone", p.phone ? <a href={`tel:${p.phone}`}>{p.phone}</a> : null],
-    ["Address", p.address],
-  ];
-  const personLink = (id: string) => `/app/families/${familyId}/people/${id}`;
-
-  async function savePerson(e: SubmitEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const payload = personPayload(new FormData(e.currentTarget));
-    const res = await runSave(() =>
-      api("PATCH", `/api/v1/families/${familyId}/people/${personId}`, payload),
-    );
-    if (!res || res.status !== 200) {
-      setError(res ? errorMessage(res, "Could not save this profile.") : null);
+  const load = useCallback(async () => {
+    const [personRes, treeRes] = await Promise.all([
+      api("GET", `/api/v1/families/${familyId}/people/${personId}`),
+      api("GET", `/api/v1/families/${familyId}/tree?rootPersonId=${personId}&depth=1`),
+    ]);
+    if (personRes.status !== 200) {
+      setLoadError(errorMessage(personRes, "This profile could not be found."));
       return;
     }
-    setData((prev: any) => ({ ...prev, person: res.body.person }));
+    setPerson(personRes.body.person);
+    const people = new Map<string, Kin>((treeRes.body.people ?? []).map((p: Kin) => [p.id, p]));
+    const edges: { parentPersonId: string; childPersonId: string }[] = treeRes.body.edges ?? [];
+    const collect = (match: (edge: (typeof edges)[number]) => string | null) =>
+      edges.map(match).flatMap((id) => (id && people.has(id) ? [people.get(id)!] : []));
+    setKin({
+      parents: collect((e) => (e.childPersonId === personId ? e.parentPersonId : null)),
+      children: collect((e) => (e.parentPersonId === personId ? e.childPersonId : null)),
+    });
+  }, [familyId, personId]);
+
+  useEffect(() => {
+    setPerson(null);
+    setLoadError(null);
     setEditing(false);
-    setError(null);
-    setNotice(`${res.body.person.name} was updated.`);
+    void load();
+  }, [load]);
+
+  if (family.error || loadError) {
+    return (
+      <ErrorState
+        title="Could not open this profile"
+        message={family.error ?? loadError ?? ""}
+        onRetry={() => {
+          setLoadError(null);
+          void family.reload();
+          void load();
+        }}
+      />
+    );
   }
+  if (!family.data || !person) return <PageSkeleton />;
+
+  const role = family.data.membership.role;
+  const canEdit = role === "CREATOR" || role === "EDITOR";
+  const canDelete = role === "CREATOR";
+  const deceased = Boolean(person.dateOfDeath);
+  const work = roleLine(person);
+  const personLink = (id: string) => `/app/families/${familyId}/people/${id}`;
 
   async function setPhoto(profileMediaId: string | null) {
     const res = await api("PATCH", `/api/v1/families/${familyId}/people/${personId}`, {
@@ -131,7 +99,7 @@ export function PersonPage() {
       setError(errorMessage(res, "Couldn't save the photo."));
       return;
     }
-    setData((prev: any) => ({ ...prev, person: res.body.person }));
+    setPerson(res.body.person);
     setError(null);
     setNotice(profileMediaId ? "Photo saved." : "Photo removed.");
   }
@@ -152,204 +120,184 @@ export function PersonPage() {
   }
 
   async function removePerson() {
-    if (!window.confirm(`Delete ${p.name}? Their profile and family-tree links will be removed.`)) {
+    if (
+      !window.confirm(
+        `Remove ${person!.name} from this family? Their family-tree links are removed too.`,
+      )
+    ) {
       return;
     }
     const res = await api("DELETE", `/api/v1/families/${familyId}/people/${personId}`);
     if (res.status !== 200) {
-      setError(errorMessage(res, "Could not delete this person."));
+      setError(errorMessage(res, "Could not remove this person."));
       return;
     }
-    navigate(`/app/families/${familyId}`);
+    navigate(`/app/families/${familyId}/people`);
   }
 
-  function relatives(list: any[], empty: string) {
-    if (list.length === 0) return <p className="subtle">{empty}</p>;
+  // Contact details belong to living people only; a deceased profile keeps the
+  // stored values for editors but never displays them.
+  const facts: { label: string; icon: IconName; value: ReactNode }[] = [
+    person.workField
+      ? { label: "Field", icon: fieldIcon(person.workField), value: fieldLabel(person.workField) }
+      : null,
+    person.city ? { label: "Lives in", icon: "pin" as IconName, value: person.city } : null,
+    person.educationDegree || person.educationInstitution
+      ? {
+          label: "Studied",
+          icon: "cap" as IconName,
+          value: [person.educationDegree, person.educationInstitution].filter(Boolean).join(", "),
+        }
+      : null,
+    person.dateOfBirth
+      ? { label: "Born", icon: "cake" as IconName, value: formatDate(person.dateOfBirth) }
+      : null,
+    person.dateOfDeath
+      ? { label: "Died", icon: "ring" as IconName, value: formatDate(person.dateOfDeath) }
+      : null,
+    !deceased && person.phone
+      ? {
+          label: "Phone",
+          icon: "phone" as IconName,
+          value: <a href={`tel:${person.phone}`}>{person.phone}</a>,
+        }
+      : null,
+    !deceased && person.email
+      ? {
+          label: "Email",
+          icon: "mail" as IconName,
+          value: <a href={`mailto:${person.email}`}>{person.email}</a>,
+        }
+      : null,
+    !deceased && person.address
+      ? { label: "Address", icon: "home" as IconName, value: person.address }
+      : null,
+  ].flatMap((fact) => (fact ? [fact] : []));
+
+  function kinList(list: Kin[], empty: string) {
+    if (list.length === 0) return <p className="muted small">{empty}</p>;
     return (
-      <ul className="list">
-        {list.map((r) => (
-          <li key={r.id}>
-            <Link to={personLink(r.id)} className="list-item" style={{ padding: "8px 0" }}>
-              <Avatar
-                name={r.name}
-                size="sm"
-                mediaId={r.profileMediaId}
-                deceased={Boolean(r.dateOfDeath)}
-              />
-              <div className="list-item-main">
-                <div className="list-item-title">{r.name}</div>
-                {lifeSpan(r) && <div className="list-item-meta">{lifeSpan(r)}</div>}
-              </div>
-            </Link>
-          </li>
+      <div className="kin-list">
+        {list.map((relative) => (
+          <Link key={relative.id} to={personLink(relative.id)} className="kin">
+            <Avatar
+              name={relative.name}
+              size="sm"
+              mediaId={relative.profileMediaId}
+              deceased={Boolean(relative.dateOfDeath)}
+            />
+            <span style={{ minWidth: 0 }}>
+              <span className="kin-name">{relative.name}</span>
+              <span className="kin-meta" style={{ display: "block" }}>
+                {[relative.occupation, lifeSpan(relative)].filter(Boolean).join(" · ") ||
+                  "Relative"}
+              </span>
+            </span>
+            <span className="chevron">
+              <Icon name="chevronRight" size={18} />
+            </span>
+          </Link>
         ))}
-      </ul>
+      </div>
     );
   }
 
   return (
     <>
-      <FamilyHeader
-        familyId={familyId!}
-        family={data.family}
-        role={data.role}
-        title={p.name}
-        description={null}
-        actions={
-          <>
-            {canEdit && !editing && (
-              <button type="button" className="btn btn-sm" onClick={() => setEditing(true)}>
-                Edit profile
-              </button>
-            )}
-            {canDelete && !editing && (
-              <button
-                type="button"
-                className="btn btn-sm btn-danger"
-                onClick={() => void removePerson()}
-              >
-                Delete
-              </button>
-            )}
-          </>
-        }
-      />
+      <FamilyHeader familyId={familyId!} family={family.data.family} role={role} hideTabs />
 
-      <div className="grid-2">
+      {editing ? (
         <div className="stack">
-          {error && <Alert onClose={() => setError(null)}>{error}</Alert>}
-          {notice && (
-            <Alert kind="success" onClose={() => setNotice(null)}>
-              {notice}
-            </Alert>
-          )}
-
-          {editing ? (
-            <Card title="Edit profile">
-              <form onSubmit={savePerson} className="form">
-                <div className="form-grid">
-                  <Field label="Full name">
-                    <input
-                      className="input"
-                      name="name"
-                      required
-                      maxLength={255}
-                      defaultValue={p.name}
-                    />
-                  </Field>
-                  <Field label="Gender">
-                    <select className="select" name="gender" required defaultValue={p.gender}>
-                      <option value="female">Female</option>
-                      <option value="male">Male</option>
-                      <option value="other">Other</option>
-                    </select>
-                  </Field>
-                  <Field label="Date of birth" optional>
-                    <input
-                      className="input"
-                      name="dateOfBirth"
-                      type="date"
-                      defaultValue={p.dateOfBirth ?? ""}
-                    />
-                  </Field>
-                  <Field label="Date of death" optional>
-                    <input
-                      className="input"
-                      name="dateOfDeath"
-                      type="date"
-                      defaultValue={p.dateOfDeath ?? ""}
-                    />
-                  </Field>
-                  <Field label="Occupation" optional>
-                    <input
-                      className="input"
-                      name="occupation"
-                      maxLength={255}
-                      defaultValue={p.occupation ?? ""}
-                    />
-                  </Field>
-                  <Field label="Email" optional>
-                    <input
-                      className="input"
-                      name="email"
-                      type="email"
-                      maxLength={255}
-                      defaultValue={p.email ?? ""}
-                    />
-                  </Field>
-                  <Field label="Phone" optional>
-                    <input
-                      className="input"
-                      name="phone"
-                      type="tel"
-                      maxLength={50}
-                      defaultValue={p.phone ?? ""}
-                    />
-                  </Field>
-                  <Field label="Address" optional>
-                    <input
-                      className="input"
-                      name="address"
-                      maxLength={1000}
-                      defaultValue={p.address ?? ""}
-                    />
-                  </Field>
-                  <Field label="Height (cm)" optional>
-                    <input
-                      className="input"
-                      name="heightCm"
-                      type="number"
-                      min="1"
-                      step="any"
-                      defaultValue={p.heightCm ?? ""}
-                    />
-                  </Field>
-                  <Field label="Weight (kg)" optional>
-                    <input
-                      className="input"
-                      name="weightKg"
-                      type="number"
-                      min="1"
-                      step="any"
-                      defaultValue={p.weightKg ?? ""}
-                    />
-                  </Field>
-                  <Field label="Biography" optional className="span-2">
-                    <textarea
-                      className="textarea"
-                      name="biography"
-                      maxLength={5000}
-                      defaultValue={p.biography ?? ""}
-                    />
-                  </Field>
-                </div>
-                <div className="row">
-                  <button type="submit" className="btn btn-primary" disabled={saving}>
-                    {saving ? "Saving…" : "Save changes"}
-                  </button>
-                  <button type="button" className="btn" onClick={() => setEditing(false)}>
-                    Cancel
-                  </button>
-                </div>
-              </form>
-            </Card>
-          ) : (
-            <section className="card card-body stack">
-              <div className="profile-head">
-                <Avatar
-                  name={p.name}
-                  size="lg"
-                  mediaId={p.profileMediaId}
-                  deceased={Boolean(p.dateOfDeath)}
-                />
+          <Card title={`Edit ${person.name}`}>
+            <PersonForm
+              familyId={familyId!}
+              person={{ ...person, id: personId }}
+              onCancel={() => setEditing(false)}
+              onSaved={(saved) => {
+                setPerson(saved as DirectoryPerson & PersonFormValues);
+                setEditing(false);
+                setNotice("Profile saved.");
+              }}
+            />
+          </Card>
+        </div>
+      ) : (
+        <>
+          <section className="profile-hero">
+            <div className="profile-cover" />
+            <div className="profile-body">
+              <Avatar
+                name={person.name}
+                size="xl"
+                mediaId={person.profileMediaId}
+                deceased={deceased}
+              />
+              <div className="profile-ident stack-sm">
                 <div>
-                  <p style={{ fontSize: "1.05rem", fontWeight: 550 }}>
-                    {[lifeSpan(p), p.occupation].filter(Boolean).join(" · ") || "No details yet"}
-                  </p>
+                  <h1 className="profile-name">{person.name}</h1>
+                  {work ? (
+                    <p className="profile-role">
+                      {work.role}
+                      {work.org && (
+                        <>
+                          <span className="at"> at </span>
+                          {work.org}
+                        </>
+                      )}
+                    </p>
+                  ) : (
+                    <p className="profile-role muted">
+                      {deceased ? lifeSpan(person) : "No work details yet"}
+                    </p>
+                  )}
+                </div>
+                <div className="profile-facts">
+                  {person.city && (
+                    <span className="fact">
+                      <Icon name="pin" size={16} />
+                      {person.city}
+                    </span>
+                  )}
+                  {person.workField && (
+                    <span className="fact">
+                      <Icon name={fieldIcon(person.workField)} size={16} />
+                      {fieldLabel(person.workField)}
+                    </span>
+                  )}
+                  {lifeSpan(person) && (
+                    <span className="fact">
+                      <Icon name={deceased ? "ring" : "cake"} size={16} />
+                      {lifeSpan(person)}
+                    </span>
+                  )}
+                  {person.openToHelp && <OpenToHelpBadge />}
+                </div>
+                <div className="profile-actions">
+                  {!deceased && person.phone && (
+                    <a className="btn btn-sm" href={`tel:${person.phone}`}>
+                      <Icon name="phone" size={16} />
+                      Call
+                    </a>
+                  )}
+                  {!deceased && person.email && (
+                    <a className="btn btn-sm" href={`mailto:${person.email}`}>
+                      <Icon name="mail" size={16} />
+                      Email
+                    </a>
+                  )}
                   {canEdit && (
-                    <div className="photo-actions">
+                    <>
+                      <button type="button" className="btn btn-sm" onClick={() => setEditing(true)}>
+                        <Icon name="pencil" size={16} />
+                        Edit profile
+                      </button>
                       <label className={`btn btn-sm${photoBusy ? " is-disabled" : ""}`}>
-                        {photoBusy ? "Uploading…" : p.profileMediaId ? "Change photo" : "Add photo"}
+                        <Icon name="user" size={16} />
+                        {photoBusy
+                          ? "Uploading…"
+                          : person.profileMediaId
+                            ? "Change photo"
+                            : "Add photo"}
                         <input
                           type="file"
                           accept="image/jpeg,image/png,image/webp,image/gif"
@@ -361,7 +309,7 @@ export function PersonPage() {
                           }}
                         />
                       </label>
-                      {p.profileMediaId && !photoBusy && (
+                      {person.profileMediaId && !photoBusy && (
                         <button
                           type="button"
                           className="btn btn-ghost btn-sm"
@@ -370,35 +318,154 @@ export function PersonPage() {
                           Remove photo
                         </button>
                       )}
-                    </div>
+                    </>
+                  )}
+                  {canDelete && (
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm btn-danger"
+                      onClick={() => void removePerson()}
+                    >
+                      <Icon name="trash" size={16} />
+                      Remove
+                    </button>
                   )}
                 </div>
               </div>
-              <dl className="detail-list">
-                {details
-                  .filter(([, value]) => value)
-                  .map(([label, value]) => (
-                    <div key={label}>
-                      <dt>{label}</dt>
-                      <dd>{value}</dd>
+            </div>
+          </section>
+
+          <div className="stack" style={{ marginBottom: 24 }}>
+            {error && <Alert onClose={() => setError(null)}>{error}</Alert>}
+            {notice && (
+              <Alert kind="success" onClose={() => setNotice(null)}>
+                {notice}
+              </Alert>
+            )}
+          </div>
+
+          <div className="grid-2">
+            <div className="stack">
+              {(person.helpTopics.length > 0 || person.openToHelp) && (
+                <section className="help-panel">
+                  <h2>
+                    <Icon name="heart" size={18} />
+                    Happy to help with
+                  </h2>
+                  {person.helpTopics.length > 0 ? (
+                    <div className="ask-tags" style={{ marginTop: 10 }}>
+                      {person.helpTopics.map((topic) => (
+                        <span key={topic} className="tag">
+                          {topic}
+                        </span>
+                      ))}
                     </div>
-                  ))}
-              </dl>
-            </section>
-          )}
+                  ) : (
+                    <p style={{ marginTop: 6 }}>
+                      {person.name.split(" ")[0]} is open to being asked. Say hello.
+                    </p>
+                  )}
+                  <p className="small" style={{ marginTop: 10, opacity: 0.85 }}>
+                    Ask kindly, and say what you need.
+                  </p>
+                </section>
+              )}
 
-          {!editing && p.biography && (
-            <Card title="Biography">
-              <p className="prose">{p.biography}</p>
-            </Card>
-          )}
-        </div>
+              {person.skills.length > 0 && (
+                <Card title="Skills and expertise">
+                  <div className="person-card-tags">
+                    {person.skills.map((skill) => (
+                      <span key={skill} className="tag">
+                        {skill}
+                      </span>
+                    ))}
+                  </div>
+                </Card>
+              )}
 
-        <div className="stack">
-          <Card title="Parents">{relatives(data.parents, "No parents recorded.")}</Card>
-          <Card title="Children">{relatives(data.children, "No children recorded.")}</Card>
-        </div>
-      </div>
+              <Card title="Details">
+                {facts.length === 0 ? (
+                  <p className="muted small">
+                    Nothing recorded yet. {canEdit ? "Add what you know with “Edit profile”." : ""}
+                  </p>
+                ) : (
+                  <dl className="facts">
+                    {facts.map((fact) => (
+                      <div key={fact.label}>
+                        <dt aria-hidden="true">
+                          <Icon name={fact.icon} size={16} />
+                        </dt>
+                        <span className="fact-label">{fact.label}</span>
+                        <dd>{fact.value}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                )}
+              </Card>
+
+              {person.biography && (
+                <Card title="Life story">
+                  <p className="prose">{person.biography}</p>
+                </Card>
+              )}
+            </div>
+
+            <div className="stack">
+              <Card title="In the family tree" description="Parents and children on record">
+                <div className="stack-sm">
+                  <div>
+                    <p className="kin-label">Parents</p>
+                    {kinList(kin.parents, "No parents recorded yet.")}
+                  </div>
+                  <div>
+                    <p className="kin-label">Children</p>
+                    {kinList(kin.children, "No children recorded yet.")}
+                  </div>
+                  <Link className="btn btn-sm" to={`/app/families/${familyId}/tree`}>
+                    <Icon name="tree" size={16} />
+                    Open the tree
+                  </Link>
+                </div>
+              </Card>
+
+              {!deceased && (
+                <Card title="Need a hand?">
+                  <div className="stack-sm">
+                    <p className="muted small">
+                      Post an ask and the family sees it, including relatives who match.
+                    </p>
+                    <Link className="btn" to={`/app/families/${familyId}/asks?new=`}>
+                      <Icon name="ask" size={17} />
+                      Ask the family
+                    </Link>
+                  </div>
+                </Card>
+              )}
+
+              {person.skills.length === 0 && person.helpTopics.length === 0 && canEdit && (
+                <div className="card">
+                  <EmptyState
+                    art="people"
+                    title="Add what they can help with"
+                    action={
+                      <button
+                        type="button"
+                        className="btn btn-primary"
+                        onClick={() => setEditing(true)}
+                      >
+                        <Icon name="pencil" size={17} />
+                        Edit profile
+                      </button>
+                    }
+                  >
+                    Skills and help topics are what make the family directory useful.
+                  </EmptyState>
+                </div>
+              )}
+            </div>
+          </div>
+        </>
+      )}
     </>
   );
 }

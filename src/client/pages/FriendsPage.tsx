@@ -1,4 +1,4 @@
-import { useEffect, useState, type SubmitEvent } from "react";
+import { useCallback, useEffect, useState, type SubmitEvent } from "react";
 import { api, errorMessage } from "~/client/api";
 import { useAuth } from "~/client/auth";
 import {
@@ -8,65 +8,64 @@ import {
   CopyField,
   EmptyState,
   Field,
-  Loading,
+  Icon,
   PageHeader,
+  Skeleton,
+  plural,
   timeAgo,
   useBusy,
 } from "~/client/components/ui";
 
+interface FriendRequest {
+  id: string;
+  senderAccountId: string;
+  receiverAccountId: string;
+  createdAt: string;
+  sender: { displayName: string };
+  receiver: { displayName: string };
+}
+
 export function FriendsPage() {
-  const { me, refresh } = useAuth();
-  const [renaming, runRename] = useBusy();
-  const [friends, setFriends] = useState<any[] | null>(null);
-  const [requests, setRequests] = useState<any[]>([]);
+  const { me } = useAuth();
+  const [friends, setFriends] = useState<{ friend: { id: string; displayName: string } }[] | null>(
+    null,
+  );
+  const [requests, setRequests] = useState<FriendRequest[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [sending, runSend] = useBusy();
   const [responding, setResponding] = useState<string | null>(null);
 
-  async function load() {
+  const load = useCallback(async () => {
     const [friendsRes, requestsRes] = await Promise.all([
       api("GET", "/api/v1/friends"),
       api("GET", "/api/v1/friends/requests"),
     ]);
-    setFriends(friendsRes.status === 200 ? friendsRes.body.friends || [] : []);
-    if (requestsRes.status === 200) setRequests(requestsRes.body.requests || []);
+    setFriends(friendsRes.status === 200 ? friendsRes.body.friends ?? [] : []);
+    if (requestsRes.status === 200) setRequests(requestsRes.body.requests ?? []);
     if (friendsRes.status !== 200) setError(errorMessage(friendsRes, "Could not load friends."));
-  }
+  }, []);
 
   useEffect(() => {
     void load();
-  }, []);
-
-  async function rename(e: SubmitEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const displayName = String(new FormData(e.currentTarget).get("displayName") ?? "").trim();
-    const res = await runRename(() => api("PATCH", "/api/v1/me", { displayName }));
-    if (!res) return;
-    if (res.status !== 200) {
-      setError(errorMessage(res, "Couldn't save your name."));
-      return;
-    }
-    await refresh();
-    setNotice("Your name was saved.");
-  }
+  }, [load]);
 
   async function sendRequest(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
     const formEl = e.currentTarget;
-    const accountId = ((new FormData(formEl).get("accountId") as string) || "").trim();
+    const accountId = String(new FormData(formEl).get("accountId") ?? "").trim();
     if (!accountId) return;
     const res = await runSend(() => api("POST", "/api/v1/friends/requests", { accountId }));
     if (!res || res.status !== 201) {
-      setError(res ? errorMessage(res, "Could not send friend request.") : null);
+      setError(res ? errorMessage(res, "Could not send that request.") : null);
       return;
     }
     formEl.reset();
     setError(null);
     setNotice(
       res.body.accepted
-        ? "They had already sent you a request, so you are now friends."
-        : "Friend request sent.",
+        ? "They had already asked you, so you are now friends."
+        : "Request sent. They will see it next time they sign in.",
     );
     await load();
   }
@@ -77,11 +76,11 @@ export function FriendsPage() {
     try {
       const res = await api("DELETE", `/api/v1/friends/${friend.id}`);
       if (res.status !== 200) {
-        setError(errorMessage(res, "Could not remove friend."));
+        setError(errorMessage(res, "Could not remove that friend."));
         return;
       }
       setError(null);
-      setNotice(`${friend.displayName} was removed from your friends.`);
+      setNotice(`${friend.displayName} is no longer in your friends.`);
       await load();
     } finally {
       setResponding(null);
@@ -93,7 +92,7 @@ export function FriendsPage() {
     try {
       const res = await api("POST", `/api/v1/friends/requests/${requestId}/${action}`);
       if (res.status !== 200) {
-        setError(errorMessage(res, `Could not ${action} request.`));
+        setError(errorMessage(res, `Could not ${action} that request.`));
         return;
       }
       setError(null);
@@ -103,16 +102,20 @@ export function FriendsPage() {
     }
   }
 
-  if (friends === null) return <Loading />;
-
   const incoming = requests.filter((r) => r.receiverAccountId === me?.id);
   const outgoing = requests.filter((r) => r.senderAccountId === me?.id);
 
   return (
     <>
       <PageHeader
+        eyebrow={
+          <>
+            <Icon name="heart" size={15} />
+            People you know
+          </>
+        }
         title="Friends"
-        description="Friends can connect with you across families. Friendship never grants access to a family."
+        description="Friends connect your accounts across families. Friendship never grants access to anyone's family."
       />
 
       <div className="stack">
@@ -126,27 +129,33 @@ export function FriendsPage() {
         <div className="grid-2">
           <div className="stack">
             {incoming.length > 0 && (
-              <Card title="Requests for you" description={`${incoming.length} pending`} flush>
+              <Card
+                title="Asked to connect"
+                description={`${plural(incoming.length, "request")} waiting`}
+                flush
+              >
                 <ul className="list">
-                  {incoming.map((r) => (
-                    <li key={r.id} className="list-item">
-                      <Avatar name={r.sender.displayName} size="sm" />
+                  {incoming.map((request) => (
+                    <li key={request.id} className="list-item">
+                      <Avatar name={request.sender.displayName} size="sm" />
                       <div className="list-item-main">
-                        <div className="list-item-title">{r.sender.displayName}</div>
-                        <div className="list-item-meta">{timeAgo(r.createdAt)}</div>
+                        <div className="list-item-title">{request.sender.displayName}</div>
+                        <div className="list-item-meta">{timeAgo(request.createdAt)}</div>
                       </div>
-                      <div className="row" style={{ gap: 8 }}>
+                      <div className="row" style={{ gap: 8, flexWrap: "nowrap" }}>
                         <button
+                          type="button"
                           className="btn btn-primary btn-sm"
-                          disabled={responding === r.id}
-                          onClick={() => void respond(r.id, "accept")}
+                          disabled={responding === request.id}
+                          onClick={() => void respond(request.id, "accept")}
                         >
                           Accept
                         </button>
                         <button
+                          type="button"
                           className="btn btn-sm"
-                          disabled={responding === r.id}
-                          onClick={() => void respond(r.id, "reject")}
+                          disabled={responding === request.id}
+                          onClick={() => void respond(request.id, "reject")}
                         >
                           Decline
                         </button>
@@ -157,10 +166,18 @@ export function FriendsPage() {
               </Card>
             )}
 
-            <Card title="Your friends" description={`${friends.length} total`} flush>
-              {friends.length === 0 ? (
-                <EmptyState title="No friends yet">
-                  Share your account ID with someone, or send them a request.
+            <Card
+              title="Your friends"
+              description={friends ? plural(friends.length, "friend") : undefined}
+              flush
+            >
+              {friends === null ? (
+                <div className="card-body">
+                  <Skeleton height={44} />
+                </div>
+              ) : friends.length === 0 ? (
+                <EmptyState art="people" title="No friends yet">
+                  Share your account ID with someone, or paste theirs to send a request.
                 </EmptyState>
               ) : (
                 <ul className="list">
@@ -171,6 +188,7 @@ export function FriendsPage() {
                         <div className="list-item-title">{friend.displayName}</div>
                       </div>
                       <button
+                        type="button"
                         className="btn btn-ghost btn-sm"
                         disabled={responding === friend.id}
                         onClick={() => void unfriend(friend)}
@@ -184,19 +202,20 @@ export function FriendsPage() {
             </Card>
 
             {outgoing.length > 0 && (
-              <Card title="Sent requests" description="Waiting for a response" flush>
+              <Card title="Sent" description="Waiting for an answer" flush>
                 <ul className="list">
-                  {outgoing.map((r) => (
-                    <li key={r.id} className="list-item">
-                      <Avatar name={r.receiver.displayName} size="sm" />
+                  {outgoing.map((request) => (
+                    <li key={request.id} className="list-item">
+                      <Avatar name={request.receiver.displayName} size="sm" />
                       <div className="list-item-main">
-                        <div className="list-item-title">{r.receiver.displayName}</div>
-                        <div className="list-item-meta">Sent {timeAgo(r.createdAt)}</div>
+                        <div className="list-item-title">{request.receiver.displayName}</div>
+                        <div className="list-item-meta">Sent {timeAgo(request.createdAt)}</div>
                       </div>
                       <button
+                        type="button"
                         className="btn btn-ghost btn-sm"
-                        disabled={responding === r.id}
-                        onClick={() => void respond(r.id, "cancel")}
+                        disabled={responding === request.id}
+                        onClick={() => void respond(request.id, "cancel")}
                       >
                         Cancel
                       </button>
@@ -208,27 +227,7 @@ export function FriendsPage() {
           </div>
 
           <div className="stack">
-            <Card title="Your name" description="How your family and friends see you.">
-              <form onSubmit={rename} className="form">
-                <Field label="Display name">
-                  <input
-                    className="input"
-                    name="displayName"
-                    required
-                    maxLength={120}
-                    defaultValue={me?.displayName ?? ""}
-                    key={me?.displayName}
-                  />
-                </Field>
-                <button type="submit" className="btn btn-sm" disabled={renaming}>
-                  {renaming ? "Saving…" : "Save name"}
-                </button>
-              </form>
-            </Card>
-            <Card title="Your account ID" description="Share this so others can add you.">
-              {me?.id ? <CopyField value={me.id} label="Your account ID" /> : null}
-            </Card>
-            <Card title="Add a friend">
+            <Card title="Add a friend" description="Requests are sent by account ID.">
               <form onSubmit={sendRequest} className="form">
                 <Field label="Their account ID">
                   <input
@@ -239,10 +238,22 @@ export function FriendsPage() {
                     autoComplete="off"
                   />
                 </Field>
-                <button type="submit" className="btn btn-primary" disabled={sending}>
-                  {sending ? "Sending…" : "Send request"}
-                </button>
+                <div>
+                  <button type="submit" className="btn btn-primary" disabled={sending}>
+                    <Icon name="send" size={17} />
+                    {sending ? "Sending…" : "Send request"}
+                  </button>
+                </div>
               </form>
+            </Card>
+            <Card title="Your account ID" description="Share this so relatives can add you.">
+              {me?.id ? <CopyField value={me.id} label="Your account ID" /> : null}
+            </Card>
+            <Card title="Friendship is not access">
+              <p className="muted small">
+                A friend sees nothing of your families: no people, no asks, no posts. Family access
+                only ever comes from an invitation.
+              </p>
             </Card>
           </div>
         </div>

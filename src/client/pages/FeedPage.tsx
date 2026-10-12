@@ -1,56 +1,65 @@
-import { useEffect, useState, type SubmitEvent } from "react";
+import { useCallback, useEffect, useState, type SubmitEvent } from "react";
 import { useParams } from "react-router-dom";
 import { api, errorMessage } from "~/client/api";
 import { useAuth } from "~/client/auth";
-import { FamilyHeader } from "~/client/components/FamilyNav";
+import { FamilyHeader, useFamily } from "~/client/components/FamilyNav";
 import { PostCard, type FeedPost } from "~/client/components/PostCard";
-import { Alert, Avatar, EmptyState, ErrorState, Loading, useBusy } from "~/client/components/ui";
-
-interface FeedData {
-  family: any;
-  role: string;
-  posts: FeedPost[];
-  nextCursor?: string;
-}
+import {
+  Alert,
+  Avatar,
+  EmptyState,
+  ErrorState,
+  Icon,
+  PageSkeleton,
+  Skeleton,
+  useBusy,
+} from "~/client/components/ui";
 
 export function FeedPage() {
   const { familyId } = useParams<{ familyId: string }>();
+  const family = useFamily(familyId);
   const { me } = useAuth();
-  const [data, setData] = useState<FeedData | null>(null);
+  const [posts, setPosts] = useState<FeedPost[] | null>(null);
+  const [cursor, setCursor] = useState<string | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
   const [posting, runPost] = useBusy();
   const [loadingMore, runMore] = useBusy();
 
-  async function load() {
-    const family = await api("GET", `/api/v1/families/${familyId}`);
-    if (family.status !== 200) {
-      setError(errorMessage(family, "Family not found."));
-      return;
+  const load = useCallback(async () => {
+    const res = await api("GET", `/api/v1/families/${familyId}/posts`);
+    if (res.status === 200) {
+      setPosts(res.body.posts ?? []);
+      setCursor(res.body.nextCursor);
+    } else {
+      setPosts([]);
+      setError(errorMessage(res, "Could not load the feed."));
     }
-    const feed = await api("GET", `/api/v1/families/${familyId}/posts`);
-    setData({
-      family: family.body.family,
-      role: family.body.membership.role,
-      posts: feed.body.posts || [],
-      nextCursor: feed.body.nextCursor,
-    });
-  }
+  }, [familyId]);
 
   useEffect(() => {
-    setData(null);
-    setError(null);
+    setPosts(null);
     void load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [familyId]);
+  }, [load]);
+
+  if (family.error) {
+    return (
+      <ErrorState
+        title="Could not open this family"
+        message={family.error}
+        onRetry={family.reload}
+      />
+    );
+  }
+  if (!family.data) return <PageSkeleton />;
 
   async function createPost(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
     const formEl = e.currentTarget;
-    const body = ((new FormData(formEl).get("body") as string) || "").trim();
+    const body = String(new FormData(formEl).get("body") ?? "").trim();
     if (!body) return;
     const res = await runPost(() => api("POST", `/api/v1/families/${familyId}/posts`, { body }));
     if (!res || res.status !== 201) {
-      setError(res ? errorMessage(res, "Could not publish post.") : null);
+      setError(res ? errorMessage(res, "Could not publish your post.") : null);
       return;
     }
     formEl.reset();
@@ -59,59 +68,34 @@ export function FeedPage() {
   }
 
   async function loadMore() {
-    if (!data?.nextCursor) return;
+    if (!cursor) return;
     const res = await runMore(() =>
-      api(
-        "GET",
-        `/api/v1/families/${familyId}/posts?cursor=${encodeURIComponent(data.nextCursor!)}`,
-      ),
+      api("GET", `/api/v1/families/${familyId}/posts?cursor=${encodeURIComponent(cursor)}`),
     );
     if (!res || res.status !== 200) {
       setError(res ? errorMessage(res, "Could not load older posts.") : null);
       return;
     }
-    setData((prev) =>
-      prev
-        ? {
-            ...prev,
-            posts: [...prev.posts, ...(res.body.posts || [])],
-            nextCursor: res.body.nextCursor,
-          }
-        : prev,
-    );
+    setPosts((prev) => [...(prev ?? []), ...(res.body.posts ?? [])]);
+    setCursor(res.body.nextCursor);
   }
 
   function patchPost(postId: string, patch: Partial<FeedPost>) {
-    setData((prev) =>
-      prev
-        ? { ...prev, posts: prev.posts.map((p) => (p.id === postId ? { ...p, ...patch } : p)) }
-        : prev,
-    );
+    setPosts((prev) => (prev ?? []).map((p) => (p.id === postId ? { ...p, ...patch } : p)));
   }
-
-  function removePost(postId: string) {
-    setData((prev) =>
-      prev ? { ...prev, posts: prev.posts.filter((p) => p.id !== postId) } : prev,
-    );
-  }
-
-  if (error && !data) return <ErrorState title="Could not open this family" message={error} />;
-  if (!data) return <Loading />;
 
   return (
     <>
       <FamilyHeader
         familyId={familyId!}
-        family={data.family}
-        role={data.role}
-        title="Feed"
-        description="Updates shared with everyone in this family."
+        family={family.data.family}
+        role={family.data.membership.role}
       />
 
       <div className="feed">
         {error && <Alert onClose={() => setError(null)}>{error}</Alert>}
 
-        <form onSubmit={createPost} className="card card-body composer">
+        <form onSubmit={createPost} className="card composer">
           <div className="composer-row">
             <Avatar name={me?.displayName} />
             <label className="composer-field">
@@ -119,40 +103,50 @@ export function FeedPage() {
               <textarea
                 className="textarea"
                 name="body"
-                placeholder={`Share something with ${data.family.name}…`}
+                placeholder={`Share something with ${family.data.family.name}…`}
                 required
                 maxLength={5000}
               />
             </label>
           </div>
           <div className="composer-footer">
-            <span className="subtle">Photos, milestones and everyday moments all belong here.</span>
+            <span className="muted tiny">
+              <Icon name="lock" size={13} /> Only this family can see it.
+            </span>
             <button type="submit" className="btn btn-primary" disabled={posting}>
+              <Icon name="send" size={17} />
               {posting ? "Posting…" : "Share"}
             </button>
           </div>
         </form>
 
-        {data.posts.length === 0 ? (
+        {posts === null ? (
+          <div className="stack-sm" role="status" aria-label="Loading posts">
+            <Skeleton height={132} />
+            <Skeleton height={132} />
+          </div>
+        ) : posts.length === 0 ? (
           <div className="card">
-            <EmptyState title="No posts yet">Be the first to share an update.</EmptyState>
+            <EmptyState art="feed" title="Nothing shared yet">
+              Births, weddings, exam results, a new job — the small news belongs here too.
+            </EmptyState>
           </div>
         ) : (
-          data.posts.map((post) => (
+          posts.map((post) => (
             <PostCard
               key={post.id}
               familyId={familyId!}
               post={post}
               me={me}
-              role={data.role}
+              role={family.data!.membership.role}
               onPatch={patchPost}
-              onRemove={removePost}
+              onRemove={(postId) => setPosts((prev) => (prev ?? []).filter((p) => p.id !== postId))}
               onError={setError}
             />
           ))
         )}
 
-        {data.nextCursor && (
+        {cursor && (
           <div className="row" style={{ justifyContent: "center" }}>
             <button
               type="button"
