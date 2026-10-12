@@ -1,0 +1,315 @@
+{
+  "name": "The Iyer–Swaminathan family",
+  "description": "A fictional demo family used to exercise Banyan's \"who does what\" directory, asks and tree. Nobody here is a real person.",
+  "accounts": [
+    { "key": "meena", "username": "demo_meena", "displayName": "Meena Iyer" },
+    { "key": "karthik", "username": "demo_karthik", "displayName": "Karthik Iyer" }
+  ],
+  "people": [
+    {
+      "key": "annadurai",
+      "name": "Annadurai Iyer",
+      "gender": "male",
+      "dateOfBirth": "1932-04-18",
+      "dateOfDeath": "2015-11-02",
+      "occupation": "Headmaster, retired",
+      "organization": "Government Higher Secondary School, Madurai",
+      "workField": "EDUCATION",
+      "city": "Madurai",
+      "educationDegree": "B.A. History",
+      "educationInstitution": "Madurai College",
+      "skills": ["Tamil literature", "Teaching"],
+      "biography": "Taught three generations of the town's children and kept the first family register in a school notebook."
+    },
+    {
+      "key": "lakshmi",
+      "name": "லட்சுமி Iyer",
+      "gender": "female",
+      "dateOfBirth": "1936-08-09",
+      "occupation": "Homemaker",
+      "workField": "HOME_CARE",
+      "city": "Madurai",
+      "skills": ["Cooking", "Temple festivals"],
+      "helpTopics": ["Family recipes", "Wedding customs"],
+      "openToHelp": true,
+      "phone": "+91 98400 11001",
+      "biography": "Holds every birthday in her head and still corrects the family register by hand."
+    },
+    {
+      "key": "swaminathan",
+      "name": "Swaminathan Iyer",
+      "gender": "male",
+      "dateOfBirth": "1958-01-26",
+      "occupation": "Branch manager, retired",
+      "organization": "State Bank of India",
+      "workField": "FINANCE",
+      "city": "Tiruchirappalli",
+      "educationDegree": "B.Com",
+      "educationInstitution": "St. Joseph's College",
+      "skills": ["Home loans", "Retirement planning", "Bank paperwork"],
+      "helpTopics": ["Home loans", "Pension paperwork", "Bank disputes"],
+      "openToHelp": true,
+      "email": "swaminathan@example.com",
+      "phone": "+91 98400 11002"
+    },
+    {
+      "key": "meenakshi",
+      "name": "Meenakshi Iyer",
+      "gender": "female",
+      "dateOfBirth": "1960-06-14",
+      "occupation": "Mathematics teacher",
+      "organization": "Campion Anglo-Indian School",
+      "workField": "EDUCATION",
+      "city": "Tiruchirappalli",
+      "educationDegree": "M.Sc Mathematics",
+      "skills": ["Board exam coaching", "Scholarships"],
+      "helpTopics": ["School admissions", "Exam coaching"],
+      "openToHelp": true,
+      "phone": "+91 98400 11003"
+    },
+    {
+      "key": "rajesh",
+      "name": "Rajesh Iyer",
+      "gender": "male",
+      "dateOfBirth": "1962-09-03",
+      "occupation": "Sub-registrar",
+      "organization": "Registration Department, Government of Tamil Nadu",
+      "workField": "GOVERNMENT",
+      "city": "Chennai",
+      "educationDegree": "B.A. Public Administration",
+      "skills": ["Land records", "Property registration", "Stamp duty"],
+      "helpTopics": ["Property registration", "Encumbrance certificates", "Government paperwork"],
+      "openToHelp": true,
+      "email": "rajesh@example.com",
+      "phone": "+91 98400 11004"
+    },
+    {
+      "key": "vasanthi",
+      "name": "Vasanthi Iyer",
+      "gender": "female",
+      "dateOfBirth": "1965-02-20",
+      "occupation": "Nursing superintendent",
+      "organization": "Government General Hospital",
+      "workField": "MEDICINE",
+      "city": "Chennai",
+      "educationDegree": "B.Sc Nursing",
+      "skills": ["Patient care", "Hospital admissions"],
+      "helpTopics": ["Hospital admissions", "Elder care"],
+      "openToHelp": true,
+      "phone": "+91 98400 11005"
+    },
+    {
+      "key": "priya",
+      "name": "Priya Iyer",
+      "gender": "female",
+      "dateOfBirth": "1986-03-12",
+      "occupation": "Engineering manager",
+      "organization": "Infosys",
+      "workField": "SOFTWARE",
+      "city": "Bengaluru",
+      "educationDegree": "B.E. Computer Science",
+      "educationInstitution": "Anna University",
+      "skills": ["Hiring", "Cloud architecture", "Python", "Interviewing"],
+      "helpTopics": ["Referrals at Infosys", "Resume reviews", "Interview prep"],
+      "openToHelp": true,
+      "email": "priya@example.com",
+      "phone": "+91 98400 11006",
+      "biography": "Moved to Bengaluru in 2009 and has helped four cousins through their first interviews."
+    },
+    {
+      "key": "arun",
+      "name": "Dr. Arun Iyer",
+      "gender": "male",
+      "dateOfBirth": "1988-07-30",
+      "occupation": "Orthopaedic surgeon",
+      "organization": "Apollo Hospitals",
+      "workField": "MEDICINE",
+      "city": "Chennai",
+      "educationDegree": "MS Orthopaedics",
+      "educationInstitution": "Madras Medical College",
+      "skills": ["Orthopaedics", "Sports injuries", "Second opinions"],
+      "helpTopics": ["Orthopaedic referrals", "Second opinions"],
+      "openToHelp": true,
+      "email": "arun@example.com",
+      "phone": "+91 98400 11007"
+    },
+    {
+      "key": "kavya",
+      "name": "Kavya Iyer",
+      "gender": "female",
+      "dateOfBirth": "1990-11-05",
+      "occupation": "Advocate",
+      "organization": "Madras High Court",
+      "workField": "LAW",
+      "city": "Chennai",
+      "educationDegree": "LL.B",
+      "educationInstitution": "School of Excellence in Law",
+      "skills": ["Property disputes", "Rental agreements", "Wills"],
+      "helpTopics": ["Property disputes", "Rental agreements", "Legal notices"],
+      "openToHelp": true,
+      "email": "kavya@example.com"
+    },
+    {
+      "key": "ananth",
+      "name": "அனந்த் Swaminathan",
+      "gender": "male",
+      "dateOfBirth": "1992-05-21",
+      "occupation": "Product designer",
+      "organization": "Zoho",
+      "workField": "MEDIA_ARTS",
+      "city": "Chennai",
+      "educationDegree": "B.Des",
+      "educationInstitution": "NID Ahmedabad",
+      "skills": ["Product design", "Illustration", "Portfolios"],
+      "helpTopics": ["Design portfolios", "Freelance contracts"],
+      "openToHelp": true,
+      "phone": "+91 98400 11008"
+    },
+    {
+      "key": "nithya",
+      "name": "Nithya Iyer",
+      "gender": "female",
+      "dateOfBirth": "1994-12-02",
+      "occupation": "PhD researcher, climate science",
+      "organization": "Indian Institute of Science",
+      "workField": "SCIENCE",
+      "city": "Bengaluru",
+      "educationDegree": "M.Sc Physics",
+      "educationInstitution": "IIT Madras",
+      "skills": ["Research writing", "Statistics", "Grant applications"],
+      "helpTopics": ["University applications", "US student visas", "Research statements"],
+      "openToHelp": true,
+      "email": "nithya@example.com"
+    },
+    {
+      "key": "karthikPerson",
+      "name": "Karthik Iyer",
+      "gender": "male",
+      "dateOfBirth": "1996-04-09",
+      "occupation": "Chartered accountant",
+      "organization": "Iyer & Associates",
+      "workField": "FINANCE",
+      "city": "Coimbatore",
+      "educationDegree": "CA",
+      "skills": ["Tax filing", "GST", "Small business accounts"],
+      "helpTopics": ["Income tax filing", "GST registration"],
+      "openToHelp": true,
+      "email": "karthik@example.com",
+      "phone": "+91 98400 11009"
+    },
+    {
+      "key": "deepa",
+      "name": "Deepa Iyer",
+      "gender": "female",
+      "dateOfBirth": "1998-10-17",
+      "occupation": "Final-year medical student",
+      "organization": "Stanley Medical College",
+      "workField": "STUDENT",
+      "city": "Chennai",
+      "skills": ["First aid"],
+      "helpTopics": ["NEET preparation"],
+      "openToHelp": true
+    },
+    {
+      "key": "aadhira",
+      "name": "Aadhira Iyer",
+      "gender": "female",
+      "dateOfBirth": "2016-02-14",
+      "occupation": "School student",
+      "workField": "STUDENT",
+      "city": "Bengaluru"
+    },
+    {
+      "key": "vivek",
+      "name": "Vivek Iyer",
+      "gender": "male",
+      "dateOfBirth": "2019-09-28",
+      "workField": "STUDENT",
+      "city": "Bengaluru"
+    }
+  ],
+  "edges": [
+    ["annadurai", "swaminathan"],
+    ["lakshmi", "swaminathan"],
+    ["annadurai", "rajesh"],
+    ["lakshmi", "rajesh"],
+    ["swaminathan", "priya"],
+    ["meenakshi", "priya"],
+    ["swaminathan", "ananth"],
+    ["meenakshi", "ananth"],
+    ["swaminathan", "nithya"],
+    ["meenakshi", "nithya"],
+    ["rajesh", "arun"],
+    ["vasanthi", "arun"],
+    ["rajesh", "kavya"],
+    ["vasanthi", "kavya"],
+    ["rajesh", "karthikPerson"],
+    ["vasanthi", "karthikPerson"],
+    ["rajesh", "deepa"],
+    ["vasanthi", "deepa"],
+    ["priya", "aadhira"],
+    ["priya", "vivek"]
+  ],
+  "posts": [
+    {
+      "author": "meena",
+      "body": "Welcome to our family register. Please add what you do and the city you live in — that is how cousins will find you when they need a hand. Aadhira turns ten next month, so bring cake."
+    }
+  ],
+  "asks": [
+    {
+      "author": "meena",
+      "title": "Need a referral at Infosys for a backend role",
+      "details": "Our cousin's son finishes his B.E. in May and is applying for backend roles. Four years of Java, no referral yet. Anyone inside who can pass his resume along?",
+      "workField": "SOFTWARE",
+      "skill": "Referrals",
+      "city": "Bengaluru",
+      "replies": [
+        {
+          "author": "karthik",
+          "body": "Priya akka hires for her own team — she passed two of my friends' resumes last year. I will ask her to call you this weekend.",
+          "offer": true
+        }
+      ]
+    },
+    {
+      "author": "karthik",
+      "title": "Anyone know a good orthopaedic surgeon in Chennai?",
+      "details": "Appa slipped on the stairs and the local clinic suggested surgery. We would like a second opinion before deciding anything.",
+      "workField": "MEDICINE",
+      "skill": "Second opinions",
+      "city": "Chennai",
+      "replies": [
+        {
+          "author": "meena",
+          "body": "Arun is at Apollo and sees exactly these cases. Call him before you agree to surgery — his number is on his profile.",
+          "offer": true
+        }
+      ]
+    },
+    {
+      "author": "meena",
+      "title": "Help with the encumbrance certificate for the Madurai house",
+      "details": "The sub-registrar's office wants documents we cannot find. Has anyone done this recently?",
+      "workField": "GOVERNMENT",
+      "skill": "Property registration",
+      "city": "Madurai"
+    },
+    {
+      "author": "karthik",
+      "title": "Who has done a US student visa interview?",
+      "details": "Nithya's student visa interview is in three weeks and she wants to practise the questions with someone who has been through it.",
+      "workField": "EDUCATION",
+      "skill": "US student visas",
+      "city": "Chennai",
+      "status": "RESOLVED",
+      "replies": [
+        {
+          "author": "meena",
+          "body": "Nithya went through it in 2019 and has her notes. She has offered to do a mock interview on Sunday.",
+          "offer": true
+        }
+      ]
+    }
+  ]
+}
