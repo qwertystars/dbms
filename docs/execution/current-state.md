@@ -169,6 +169,8 @@ Delivered in this branch:
 - Migration `0003_safe_deathstrike.sql`: partner relationships, claim requests,
   family events, RSVPs and post/person tags. Person deletion detaches both
   relationship types and tags, clears membership links and cancels pending claims.
+  Applied to production banyan-db on 2026-10-28 (`wrangler d1 migrations apply
+--remote`; `migrations list` then reported none pending).
 - People directory with local case-insensitive name search, alphabetical results,
   grid/list layouts, and All/Linked accounts/Memorialized/Needs details/Unconnected
   filters with whole-family counts. Needs details means missing birth date, photo
